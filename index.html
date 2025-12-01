@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dark Notes — lalaaluv</title>
+<style>
+  :root{
+    --bg:#000;
+    --card:#111;
+    --accent:#ffd700;
+    --text:#eaeaea;
+    --muted:#8d8d8d;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,Arial;padding:20px;}
+  h1{text-align:center;margin-bottom:18px;font-size:26px;color:var(--accent);animation:fadeIn 0.6s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+  .container{max-width:900px;margin:auto;background:var(--card);padding:20px;border-radius:14px;border:1px solid #222;animation:fadeIn 0.6s ease}
+  #search{width:100%;padding:10px;border-radius:8px;border:1px solid #333;background:#0e0e0e;color:var(--text);margin-bottom:18px;transition:0.2s}
+  #search:focus{border-color:var(--accent)}
+
+  .top-buttons{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  button{padding:10px 14px;border:none;border-radius:8px;font-weight:600;cursor:pointer;background:var(--accent);color:#000;transition:0.2s}
+  button:hover{opacity:0.85;transform:scale(1.03)}
+
+  .notes-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:10px}
+  .note-card{background:#1a1a1a;padding:16px;border-radius:10px;border:1px solid #2a2a2a;cursor:pointer;position:relative;opacity:0;animation:popIn 0.3s forwards}
+  @keyframes popIn{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
+  .note-card:hover{border-color:var(--accent)}
+
+  .note-title{font-size:16px;font-weight:600;color:var(--accent);margin-bottom:6px}
+  .note-date{font-size:12px;color:var(--muted)}
+  .pin{position:absolute;top:8px;right:8px;font-size:14px;color:var(--accent)}
+
+  #viewer{margin-top:22px;background:#0b0b0b;padding:20px;border-radius:12px;min-height:180px;border:1px solid #222;animation:fadeIn 0.5s ease}
+  #viewer h2{margin-bottom:8px;color:var(--accent)}
+
+  #editor{display:none;flex-direction:column;gap:10px;margin-top:20px;animation:fadeIn 0.5s ease}
+  #editTitle,#editContent,#notePassword{width:100%;padding:10px;border-radius:8px;border:1px solid #333;background:#0e0e0e;color:var(--text);transition:0.2s}
+  #editTitle:focus,#editContent:focus,#notePassword:focus{border-color:var(--accent)}
+  #editContent{min-height:150px;resize:vertical}
+
+  footer{text-align:center;margin-top:25px;color:var(--muted);font-size:13px}
+
+  @media(max-width:600px){body{padding:12px}.container{padding:16px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<h1>Dark Notes</h1>
+<div class="container">
+  <input type="text" id="search" placeholder="Cari catatan..." />
+
+  <div class="top-buttons">
+    <button onclick="newNote()">+ Catatan Baru</button>
+  </div>
+
+  <div class="notes-list" id="notesList"></div>
+
+  <div id="viewer">
+    <h2 id="viewTitle">Pilih atau buat catatan</h2>
+    <pre id="viewContent" style="white-space:pre-wrap;font-size:14px;margin-top:8px;color:#ddd"></pre>
+    <div id="viewActions" style="margin-top:12px;display:none;gap:10px;flex-wrap:wrap;">
+      <button onclick="exportNote()">Ekspor .txt</button>
+      <button onclick="togglePin()">Pin</button>
+      <button onclick="deleteNote()" style="background:#ff4444;color:white">Hapus</button>
+    </div>
+  </div>
+
+  <div id="editor">
+    <input type="text" id="editTitle" placeholder="Judul catatan" />
+    <textarea id="editContent" placeholder="Isi catatan..."></textarea>
+    <input type="password" id="notePassword" placeholder="Password (opsional)" />
+    <button onclick="saveNote()">Simpan</button>
+    <button onclick="cancelEdit()" style="background:#555;color:white">Batal</button>
+  </div>
+</div>
+<footer>© 2025 lalaaluv</footer>
+
+<script>
+let notes = JSON.parse(localStorage.getItem('notes-dark')) || [];
+let editIndex = null;
+let openIndex = null;
+
+function saveToStorage(){localStorage.setItem('notes-dark', JSON.stringify(notes));}
+
+function renderNotes(filter=""){
+  const list=document.getElementById('notesList');
+  list.innerHTML="";
+  notes
+    .sort((a,b)=>b.pinned - a.pinned)
+    .filter(n=>n.title.toLowerCase().includes(filter.toLowerCase()))
+    .forEach(n=>{
+      const i = notes.indexOf(n);
+      const card=document.createElement('div');
+      card.className='note-card';
+      card.onclick=()=>openNote(i);
+      card.innerHTML=`<div class="note-title">${n.title}</div><div class="note-date">${n.date}</div>${n.pinned?'<div class="pin">📌</div>':''}`;
+      list.appendChild(card);
+    });
+}
+
+function openNote(i){
+  const n = notes[i];
+  if(n.password && prompt("Masukkan password:") !== n.password){alert("Password salah!");return;}
+  openIndex = i;
+  document.getElementById('viewTitle').textContent=n.title;
+  document.getElementById('viewContent').textContent=n.content;
+  document.getElementById('viewActions').style.display='flex';
+}
+
+function newNote(){editIndex=null;document.getElementById('editor').style.display='flex';document.getElementById('editTitle').value="";document.getElementById('editContent').value="";document.getElementById('notePassword').value="";}
+
+function saveNote(){
+  const title=document.getElementById('editTitle').value.trim();
+  const content=document.getElementById('editContent').value.trim();
+  const password=document.getElementById('notePassword').value.trim();
+  if(!title)return alert("Judul tidak boleh kosong");
+  const data={title,content,password:password||null,pinned:false,date:new Date().toLocaleString('id-ID')};
+  if(editIndex===null)notes.push(data); else notes[editIndex]=data;
+  saveToStorage();renderNotes();cancelEdit();
+}
+
+function cancelEdit(){document.getElementById('editor').style.display='none';}
+
+function togglePin(){if(openIndex===null)return;notes[openIndex].pinned=!notes[openIndex].pinned;saveToStorage();renderNotes();}
+
+function deleteNote(){
+  if(openIndex===null)return;
+  if(!confirm("Yakin hapus catatan ini?"))return;
+  notes.splice(openIndex,1);
+  openIndex=null;
+  saveToStorage();
+  renderNotes();
+  document.getElementById('viewTitle').textContent="Pilih catatan";
+  document.getElementById('viewContent').textContent="";
+  document.getElementById('viewActions').style.display='none';
+}
+
+function exportNote(){
+  if(openIndex===null)return;
+  const n=notes[openIndex];
+  const blob=new Blob([n.content],{type:'text/plain'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=n.title+".txt";
+  a.click();
+}
+
+// Search
+const search=document.getElementById('search');
+search.addEventListener('input',()=>renderNotes(search.value));
+
+renderNotes();
+</script>
+</body>
+</html>
